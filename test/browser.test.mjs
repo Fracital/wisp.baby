@@ -246,7 +246,7 @@ test("the page in headless Chrome against holyWisp with WebTransport", { skip, t
     t.diagnostic(`auto: ${JSON.stringify(p)}`);
     assert.equal(p.error, null);
     assert.deepEqual(problems, []);
-    assert.equal(p.via, "· via WebTransport (QUIC)");
+    assert.equal(p.via, "via WebTransport (QUIC)");
     assert.match(p.transport, new RegExp(`^WebTransport \\(QUIC\\) to https://127\\.0\\.0\\.1:${wispPort}/$`));
     assert.ok(num(p.down) > 0 && num(p.up) > 0, "download and upload speeds");
     assert.ok(num(p.mbDown) > 0 && num(p.mbUp) > 0, "data used");
@@ -264,7 +264,7 @@ test("the page in headless Chrome against holyWisp with WebTransport", { skip, t
     t.diagnostic(`websocket: ${JSON.stringify(p)}`);
     assert.equal(p.error, null);
     assert.deepEqual(problems, []);
-    assert.equal(p.via, "· via WebSocket");
+    assert.equal(p.via, "via WebSocket");
     assert.equal(p.transport, `WebSocket to ${wispUrl}`);
     assert.ok(num(p.down) > 0 && num(p.up) > 0);
     const n = await made();
@@ -290,7 +290,7 @@ test("the page in headless Chrome against holyWisp with WebTransport", { skip, t
     }, 30000, "the fallback");
     t.diagnostic(`fallback: ${JSON.stringify(p)}`);
     assert.equal(p.error, null);
-    assert.equal(p.via, "· via WebSocket");
+    assert.equal(p.via, "via WebSocket");
     assert.match(p.transport, new RegExp(`^WebSocket to ws://127\\.0\\.0\\.1:${port2}/ \\(WebTransport did not open: .+\\)$`));
     const n = await made();
     t.diagnostic(`fallback: WebTransport sessions: ${n.wt}, then WebSockets: ${n.ws}`);
@@ -327,7 +327,7 @@ test("the page in headless Chrome against holyWisp with WebTransport", { skip, t
     await cdp.send("Network.disable");
     assert.equal(p.error, null);
     assert.deepEqual(problems, []);
-    assert.equal(p.via, "· via WebTransport (QUIC)");
+    assert.equal(p.via, "via WebTransport (QUIC)");
     t.diagnostic(`netflix: WebSockets: ${websockets.length} (Network domain), ${n.ws} (constructor); WebTransport sessions: ${n.wt}`);
     assert.deepEqual(websockets, [], "no WebSocket, libcurl's included (Network.webSocketCreated)");
     assert.equal(n.ws, 0, "no WebSocket, libcurl's included (constructor)");

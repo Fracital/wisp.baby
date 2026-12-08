@@ -14,7 +14,7 @@ It is a small static page with no build step.
 | `site/styles.css` | Styles (light and dark). |
 | `site/app.js` | UI: big number, mode switch, more info, settings. ES module. |
 | `site/speedtest.js` | Engine: Wisp v1 client over WebTransport or WebSocket, HTTP/1.1 over a Wisp stream, the fast.com algorithm. ES module, no dependencies. |
-| `site/livestats.js` | Live stats maths: formatting, the graph's series window and stacked-area geometry. No DOM; `app.js` draws. |
+| `site/relay-graph.js` | Live stats maths: formatting, the graph's series window and stacked-area geometry. No DOM; `app.js` draws. |
 | `site/favicon.svg` | Icon. |
 | `dev/serve.py` | Local harness: serves `site/`, `/where`, made-up `/live`, `/live/history` and `/you`, `/speedtest/range/*`, and points the page at a local holyWisp. |
 | `dev/run-holywisp.sh` | Fetches holyWisp from npm (integrity checked) and runs it on `ws://127.0.0.1:6011/` with a dev config; `HOLYWISP_BIN=<local build>` runs that instead, with its WebTransport listener on. |

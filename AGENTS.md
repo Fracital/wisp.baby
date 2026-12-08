@@ -89,7 +89,7 @@ in infra, or the page will ask for something no box serves.
   in try/catch (see `app.js`) and fall back to the defaults.
 - Light and dark both work, and the page works at phone width. Check both after any change to
   `index.html` or `styles.css`.
-- Keep `speedtest.js` and `livestats.js` free of DOM access. They run unchanged in Node for the
+- Keep `speedtest.js` and `relay-graph.js` free of DOM access. They run unchanged in Node for the
   tests, and `app.js` is the only file that touches the document.
 
 ## The engine (do not regress)

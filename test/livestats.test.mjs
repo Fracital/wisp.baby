@@ -1,8 +1,8 @@
-// Live stats maths (site/livestats.js): formatting, the series window, the stacked geometry.
+// Live stats maths (site/relay-graph.js): formatting, the series window, the stacked geometry.
 // Run: node --test 'test/*.test.mjs'
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as ls from "../site/livestats.js";
+import * as ls from "../site/relay-graph.js";
 
 const SITES = ["iev", "mia", "jnb", "ams", "mnz"];
 

@@ -192,3 +192,25 @@ test("domainTotals sums bytes per window and folds unknown domains into other", 
   assert.deepEqual(t.other, { h5: 5, d30: 2, all: 3 });
   assert.deepEqual(ls.domainTotals({}, ["a"]).a, { h5: null, d30: null, all: null });
 });
+
+test("sharedPeak keeps low-traffic views proportional to high-traffic views and suppresses sub-pixel strokes", () => {
+  const quiet = ls.emptyWindow(2000, 4, 8000, ["mnz"]);
+  quiet.values.mnz = [1e5, 1e5, 1e5, 1e5]; // 0.1 Mbps
+  const busy = ls.emptyWindow(3600000, 4, 8000, ["mnz"]);
+  busy.values.mnz = [1e8, 3e8, 2e8, 5e7]; // 300 Mbps peak
+  const peak = ls.sharedPeak([quiet, busy, null], 0);
+  assert.equal(peak, 3e8);
+  const gQuiet = ls.stackGeometry(quiet, ["mnz"], 300, 200, { minMax: Math.max(1e6, peak) });
+  const gBusy = ls.stackGeometry(busy, ["mnz"], 300, 200, { minMax: Math.max(1e6, peak) });
+  assert.equal(gQuiet.yMax, gBusy.yMax);
+  // 0.1 Mbps on a 300+ Mbps axis sits within 1 px of the bottom (height 200), not full height.
+  assert.ok(gQuiet.y(1e5) > 199);
+  assert.ok(gBusy.y(3e8) <= 50);
+  // A sub-pixel sliver stacked on top of a 300 Mbps band does not stroke over the band below.
+  const stacked = ls.emptyWindow(2000, 3, 6000, ["big", "tiny"]);
+  stacked.values.big = [3e8, 3e8, 3e8];
+  stacked.values.tiny = [1e5, 1e5, 1e5];
+  const gs = ls.stackGeometry(stacked, ["big", "tiny"], 300, 200, { minMax: peak });
+  assert.ok(gs.bands[0].line.length > 0);
+  assert.equal(gs.bands[1].line, "");
+});

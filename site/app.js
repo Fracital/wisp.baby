@@ -659,7 +659,7 @@ function onHistory(h) {
     if (b) ws.m10 = ls.windowFrom(b, ls.VIEWS.m10.points, keys);
   }
   drawSplit();
-  if (lv.view !== "m10") drawChart(0);
+  drawChart(0);
 }
 
 // Slides one split's 10 min window by the /live tail; returns the slots it moved.
@@ -830,7 +830,7 @@ function drawYou(y) {
 
 // ---------- drawing: the graph ----------
 
-const CH = { left: 44, right: 8, top: 10, bottom: 24 };
+const CH = { left: 62, right: 8, top: 10, bottom: 24 };
 
 function sizeChart() {
   const plot = $("chart-plot");
@@ -858,7 +858,16 @@ function drawChart(slid) {
   $("chart-empty").hidden = !!hasData;
   if (!hasData || iw <= 0 || ih <= 0) { svg.replaceChildren(); lv.geom = null; return; }
 
-  const g = ls.stackGeometry(w, keys, iw, ih);
+  // Share one Y-axis scale across 10 min, 24 h and 7 days (and peak24h) so low traffic (e.g.
+  // 0.1 Mbps) stays visually proportional to real peaks (e.g. 300 Mbps) instead of filling the chart.
+  const refPeak = ls.sharedPeak(
+    [
+      lv.windows.box.m10, lv.windows.box.h24, lv.windows.box.d7,
+      lv.windows.domain.m10, lv.windows.domain.h24, lv.windows.domain.d7,
+    ],
+    lv.data?.peak24h?.bps
+  );
+  const g = ls.stackGeometry(w, keys, iw, ih, { minMax: Math.max(1e6, refPeak) });
   lv.geom = { w, g, keys, iw, ih, width, height };
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("width", width);

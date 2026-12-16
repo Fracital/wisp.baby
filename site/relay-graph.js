@@ -183,14 +183,28 @@ export function timeTicks(view, w, fmt) {
 
 // ---------- stacked area geometry ----------
 
+/** Peak total bps across an array of windows (plus an optional reference peak, e.g. peak24h). */
+export function sharedPeak(windows, extra = 0) {
+  let peak = Number(extra) > 0 ? Number(extra) : 0;
+  for (const w of windows || []) {
+    if (!w) continue;
+    for (let i = 0; i < w.points; i++) {
+      const t = totalAt(w, i);
+      if (t !== null && t > peak) peak = t;
+    }
+  }
+  return peak;
+}
+
 /**
  * Paths for a stacked area chart of the window, `sites` bottom to top, in a width × height box
  * (y down). Returns { yMax, ticks, dx, y, from, bands: [{ site, area, line }] }: `area` is a
- * closed path between the band's floor and top, `line` its top edge where the band is not zero
- * ("" for a band that is zero throughout). Drawing starts at `from`, the first slot with data; after
- * it, a slot with no data counts as 0.
+ * closed path between the band's floor and top, `line` its top edge where the band is visually
+ * tall enough (at least `minLinePx` px) so sub-pixel slivers do not paint over the band below
+ * ("" for a band that is zero or sub-pixel throughout). Drawing starts at `from`, the first slot
+ * with data; after it, a slot with no data counts as 0.
  */
-export function stackGeometry(w, sites, width, height, { minMax = 1e6 } = {}) {
+export function stackGeometry(w, sites, width, height, { minMax = 1e6, minLinePx = 0.75 } = {}) {
   const n = w.points;
   let peak = 0;
   let first = -1;
@@ -202,6 +216,7 @@ export function stackGeometry(w, sites, width, height, { minMax = 1e6 } = {}) {
   // Slots before the first sample are left empty rather than drawn as zero.
   const from = Math.max(0, first);
   const { max, ticks } = niceScale(Math.max(peak, minMax));
+  const minVal = height > 0 && minLinePx > 0 ? (minLinePx / height) * max : 0;
   const dx = n > 1 ? width / (n - 1) : width;
   const x = (i) => i * dx;
   const y = (v) => height - (v / max) * height;
@@ -211,17 +226,18 @@ export function stackGeometry(w, sites, width, height, { minMax = 1e6 } = {}) {
   for (const s of sites) {
     const vals = w.values[s] || [];
     const v = (i) => Number(vals[i]) || 0;
+    const vis = (i) => v(i) > minVal;
     const top = floor.map((b, i) => b + v(i));
     let edge = "";
     for (let i = from; i < n; i++) edge += `${i > from ? "L" : "M"}${f(x(i))} ${f(y(top[i]))}`;
-    // The stroke only where the band has height: a zero band's top is the band below's top, and
-    // stroking it there paints this colour over that one (an idle "other" was a grey rule).
+    // Stroke only where the band has visible height: a zero or sub-pixel band's top sits on the
+    // band below's top, and stroking it there paints this colour over that one.
     let line = "";
     let pen = false;
     for (let i = from; i < n; i++) {
-      const on = v(i) > 0 || (i > from && v(i - 1) > 0) || (i < n - 1 && v(i + 1) > 0);
+      const on = vis(i) || (i > from && vis(i - 1)) || (i < n - 1 && vis(i + 1));
       if (on) line += `${pen ? "L" : "M"}${f(x(i))} ${f(y(top[i]))}`;
-      pen = on && (v(i) > 0 || (i < n - 1 && v(i + 1) > 0));
+      pen = on && (vis(i) || (i < n - 1 && vis(i + 1)));
     }
     let back = "";
     for (let i = n - 1; i >= from; i--) back += `L${f(x(i))} ${f(y(floor[i]))}`;

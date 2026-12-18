@@ -1079,7 +1079,19 @@ function drawChart(slid) {
 	const height = plot.clientHeight || 200;
 	const iw = width - CH.left - CH.right;
 	const ih = height - CH.top - CH.bottom;
-	const hasData = w && ls.lastFilled(w) >= 0;
+	let filled = 0;
+	let viewPeak = 0;
+	if (w) {
+		for (let i = 0; i < w.points; i++) {
+			const t = ls.totalAt(w, i);
+			if (t !== null) {
+				filled++;
+				if (t > viewPeak) viewPeak = t;
+			}
+		}
+	}
+	const hasData =
+		filled > 0 && (lv.view === 'm10' || filled > 1 || viewPeak > 0);
 	$('chart-empty').hidden = !!hasData;
 	if (!hasData || iw <= 0 || ih <= 0) {
 		svg.replaceChildren();
@@ -1087,19 +1099,16 @@ function drawChart(slid) {
 		return;
 	}
 
-	// Share one Y-axis scale across 10 min, 24 h and 7 days (and peak24h) so low traffic (e.g.
-	// 0.1 Mbps) stays visually proportional to real peaks (e.g. 300 Mbps) instead of filling the chart.
-	const refPeak = ls.sharedPeak(
-		[
-			lv.windows.box.m10,
-			lv.windows.box.h24,
-			lv.windows.box.d7,
-			lv.windows.domain.m10,
-			lv.windows.domain.h24,
-			lv.windows.domain.d7,
-		],
-		lv.data?.peak24h?.bps,
-	);
+	// Share one Y-axis scale across the active view and sustained 24 h / 7 days windows (both
+	// splits) so low traffic stays proportional without 2 s speedtest spikes crushing 24 h / 7 days.
+	const refPeak = ls.sharedPeak([
+		lv.windows.box[lv.view],
+		lv.windows.domain[lv.view],
+		lv.windows.box.h24,
+		lv.windows.domain.h24,
+		lv.windows.box.d7,
+		lv.windows.domain.d7,
+	]);
 	const g = ls.stackGeometry(w, keys, iw, ih, {
 		minMax: Math.max(1e6, refPeak),
 	});
@@ -1145,7 +1154,7 @@ function drawChart(slid) {
 	const ticks = ls.timeTicks(lv.view, w, (t, view) =>
 		fmtTime(t, view === 'h24' ? 'tick' : 'day'),
 	);
-	const minGap = 56;
+	const minGap = 72;
 	let lastX = -Infinity;
 	for (const t of ticks) {
 		const x = t.i * g.dx;

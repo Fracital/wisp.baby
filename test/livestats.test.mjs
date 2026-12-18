@@ -313,4 +313,38 @@ test('sharedPeak keeps low-traffic views proportional to high-traffic views and 
 		gm.bands[1].area,
 		/^M0 199\.\dL150 19[78]\.\dL300 199\.\dL300 200L150 200L0 200Z$/,
 	);
+
+	// Zero-baseline keeps a low non-zero series (15 Mbps on a 4 Gbps axis) stroked, while all-zero stays unstroked.
+	const lowVis = ls.emptyWindow(2000, 3, 6000, ['big', 'low', 'idle']);
+	lowVis.values.big = [4e9, 4e9, 4e9];
+	lowVis.values.low = [1.5e7, 1.5e7, 1.5e7];
+	lowVis.values.idle = [0, 0, 0];
+	const gl = ls.stackGeometry(lowVis, ['big', 'low', 'idle'], 300, 200);
+	assert.ok(gl.bands[1].line.length > 0);
+	assert.equal(gl.bands[2].line, '');
+
+	// Single-point non-zero window (n - from === 1) draws a 4 px horizontal cap; single-point zero has no line.
+	const single = ls.emptyWindow(3600000, 4, 14400000, ['a', 'z']);
+	single.values.a = [null, null, null, 2e7];
+	single.values.z = [null, null, null, 0];
+	const gs = ls.stackGeometry(single, ['a', 'z'], 300, 200);
+	assert.equal(gs.from, 3);
+	assert.equal(gs.bands[0].area, 'M296 0L300 0L300 200L296 200Z');
+	assert.equal(gs.bands[0].line, 'M296 0L300 0');
+	assert.equal(gs.bands[1].line, '');
+
+	// sharedPeak over [h24, d7] ignores m10 bursts so a 3 Gbps m10 spike does not crush h24/d7.
+	const m10Burst = ls.emptyWindow(2000, 3, 6000, ['mnz']);
+	m10Burst.values.mnz = [3e9, 3e9, 3e9];
+	const h24Sustained = ls.emptyWindow(300000, 3, 900000, ['mnz']);
+	h24Sustained.values.mnz = [2.8e7, 2.5e7, 2e7];
+	const d7Sustained = ls.emptyWindow(3600000, 3, 10800000, ['mnz']);
+	d7Sustained.values.mnz = [1.8e7, 2.2e7, 1.5e7];
+	const longPeak = ls.sharedPeak([h24Sustained, d7Sustained]);
+	assert.equal(longPeak, 2.8e7);
+	const gh24 = ls.stackGeometry(h24Sustained, ['mnz'], 300, 200, {
+		minMax: Math.max(1e6, longPeak),
+	});
+	assert.ok(gh24.yMax < 5e7);
+	assert.ok(gh24.y(2.8e7) < 80);
 });

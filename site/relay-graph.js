@@ -264,7 +264,8 @@ export function stackGeometry(
 	// Slots before the first sample are left empty rather than drawn as zero.
 	const from = Math.max(0, first);
 	const { max, ticks } = niceScale(Math.max(peak, minMax));
-	const minVal = height > 0 && minLinePx > 0 ? (minLinePx / height) * max : 0;
+	const minVal =
+		stacked && height > 0 && minLinePx > 0 ? (minLinePx / height) * max : 0;
 	const dx = n > 1 ? width / (n - 1) : width;
 	const x = (i) => i * dx;
 	const y = (v) => height - (v / max) * height;
@@ -283,23 +284,34 @@ export function stackGeometry(
 		const top = stacked
 			? floor.map((b, i) => b + v(i))
 			: new Array(n).fill(0).map((_, i) => v(i));
-		let edge = '';
-		for (let i = from; i < n; i++)
-			edge += `${i > from ? 'L' : 'M'}${f(x(i))} ${f(y(top[i]))}`;
-		// Stroke only where the band has visible height so zero/sub-pixel slivers do not paint
-		// colored lines over other series or the baseline.
+		let area = '';
 		let line = '';
-		let pen = false;
-		for (let i = from; i < n; i++) {
-			const on =
-				vis(i) || (i > from && vis(i - 1)) || (i < n - 1 && vis(i + 1));
-			if (on) line += `${pen ? 'L' : 'M'}${f(x(i))} ${f(y(top[i]))}`;
-			pen = on && (vis(i) || (i < n - 1 && vis(i + 1)));
+		if (from === n - 1 && v(from) > 0) {
+			const x1 = x(from);
+			const x0 = Math.max(0, x1 - 4);
+			const yt = f(y(top[from]));
+			const yb = f(y(stacked ? floor[from] : 0));
+			area = `M${f(x0)} ${yt}L${f(x1)} ${yt}L${f(x1)} ${yb}L${f(x0)} ${yb}Z`;
+			if (vis(from)) line = `M${f(x0)} ${yt}L${f(x1)} ${yt}`;
+		} else {
+			let edge = '';
+			for (let i = from; i < n; i++)
+				edge += `${i > from ? 'L' : 'M'}${f(x(i))} ${f(y(top[i]))}`;
+			// Stroke only where the band has visible height so zero/sub-pixel slivers do not paint
+			// colored lines over other series or the baseline.
+			let pen = false;
+			for (let i = from; i < n; i++) {
+				const on =
+					vis(i) || (i > from && vis(i - 1)) || (i < n - 1 && vis(i + 1));
+				if (on) line += `${pen ? 'L' : 'M'}${f(x(i))} ${f(y(top[i]))}`;
+				pen = on && (vis(i) || (i < n - 1 && vis(i + 1)));
+			}
+			let back = '';
+			for (let i = n - 1; i >= from; i--)
+				back += `L${f(x(i))} ${f(y(stacked ? floor[i] : 0))}`;
+			area = `${edge}${back}Z`;
 		}
-		let back = '';
-		for (let i = n - 1; i >= from; i--)
-			back += `L${f(x(i))} ${f(y(stacked ? floor[i] : 0))}`;
-		bands.push({ site: s, area: `${edge}${back}Z`, line, peak: seriesPeak });
+		bands.push({ site: s, area, line, peak: seriesPeak });
 		if (stacked) {
 			for (let i = 0; i < n; i++) floor[i] = top[i];
 		}

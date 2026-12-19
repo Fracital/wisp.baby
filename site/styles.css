@@ -691,7 +691,7 @@ body[data-mode="gcore"] .node-oca {
   margin: 12px 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 8px;
 }
 .site {
@@ -772,7 +772,7 @@ body[data-mode="gcore"] .node-oca {
   .live-now { align-items: flex-start; text-align: left; }
   .chart { padding: 12px 10px 10px; }
   .chart-plot { height: 180px; }
-  .sites { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .sites { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); }
   .panels { grid-template-columns: minmax(0, 1fr); }
   .totals th, .totals td { padding-left: 6px; }
 }

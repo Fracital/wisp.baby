@@ -858,10 +858,13 @@ function drawNow(d, sites) {
 	setText('live-rate-units', units);
 	const up = sites.filter((s) => s.up).length;
 	const stale = $('live').dataset.state === 'stale';
+	const boxWord = sites.length === 1 ? 'box' : 'boxes';
 	const boxes =
 		up === sites.length
-			? `all ${sites.length} boxes`
-			: `${up} of ${sites.length} boxes`;
+			? sites.length === 1
+				? '1 box'
+				: `all ${sites.length} boxes`
+			: `${up} of ${sites.length} ${boxWord}`;
 	setText(
 		'live-now-sub',
 		stale
@@ -1099,15 +1102,11 @@ function drawChart(slid) {
 		return;
 	}
 
-	// Share one Y-axis scale across the active view and sustained 24 h / 7 days windows (both
-	// splits) so low traffic stays proportional without 2 s speedtest spikes crushing 24 h / 7 days.
+	// Share one Y-axis scale across the active view's box/domain splits so each tab
+	// stays proportional without a single 24 h spike crushing 10 min or 7 days.
 	const refPeak = ls.sharedPeak([
 		lv.windows.box[lv.view],
 		lv.windows.domain[lv.view],
-		lv.windows.box.h24,
-		lv.windows.domain.h24,
-		lv.windows.box.d7,
-		lv.windows.domain.d7,
 	]);
 	const g = ls.stackGeometry(w, keys, iw, ih, {
 		minMax: Math.max(1e6, refPeak),

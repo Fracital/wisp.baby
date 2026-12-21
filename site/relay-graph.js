@@ -64,6 +64,96 @@ export function fmtMs(ms) {
 /** "MIA" from "mia". */
 export const siteCode = (site) => String(site || '').toUpperCase();
 
+function expandIpv6(raw) {
+	if (raw.includes('::')) {
+		const parts = raw.split('::');
+		if (parts.length !== 2) return null;
+		const head = parts[0] ? parts[0].split(':') : [];
+		const tail = parts[1] ? parts[1].split(':') : [];
+		const missing = 8 - head.length - tail.length;
+		if (missing < 0) return null;
+		return [...head, ...new Array(missing).fill('0'), ...tail];
+	}
+	const groups = raw.split(':');
+	return groups.length === 8 ? groups : null;
+}
+
+function isPrivateOrLoopbackIpv4(ip) {
+	const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+	if (!m) return false;
+	const a = Number(m[1]);
+	const b = Number(m[2]);
+	const c = Number(m[3]);
+	const d = Number(m[4]);
+	if (a > 255 || b > 255 || c > 255 || d > 255) return false;
+	return (
+		a === 127 ||
+		a === 10 ||
+		(a === 172 && b >= 16 && b <= 31) ||
+		(a === 192 && b === 168) ||
+		(a === 169 && b === 254) ||
+		(a === 100 && b >= 64 && b <= 127) ||
+		a === 0
+	);
+}
+
+/** True when `ip` is a loopback, private, link-local, CGNAT, or unspecified address. */
+export function isPrivateOrLoopbackIp(ip) {
+	if (typeof ip !== 'string') return false;
+	let s = ip.trim().toLowerCase();
+	if (s.startsWith('[') && s.endsWith(']')) s = s.slice(1, -1);
+	const zone = s.indexOf('%');
+	if (zone >= 0) s = s.slice(0, zone);
+	if (!s) return false;
+
+	const mappedDotted = /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(s);
+	if (mappedDotted) return isPrivateOrLoopbackIpv4(mappedDotted[1]);
+
+	if (!s.includes(':')) return isPrivateOrLoopbackIpv4(s);
+
+	const groups = expandIpv6(s);
+	if (!groups) return false;
+	const nums = groups.map((g) =>
+		/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : -1,
+	);
+	if (nums.some((n) => n < 0)) return false;
+
+	// IPv4-mapped IPv6 in hex form (::ffff:hhhh:hhhh).
+	if (
+		nums[0] === 0 &&
+		nums[1] === 0 &&
+		nums[2] === 0 &&
+		nums[3] === 0 &&
+		nums[4] === 0 &&
+		nums[5] === 0xffff
+	) {
+		const a = nums[6] >> 8;
+		const b = nums[6] & 0xff;
+		const c = nums[7] >> 8;
+		const d = nums[7] & 0xff;
+		return isPrivateOrLoopbackIpv4(`${a}.${b}.${c}.${d}`);
+	}
+
+	const allZeroPrefix =
+		nums[0] === 0 &&
+		nums[1] === 0 &&
+		nums[2] === 0 &&
+		nums[3] === 0 &&
+		nums[4] === 0 &&
+		nums[5] === 0 &&
+		nums[6] === 0;
+	if (allZeroPrefix && (nums[7] === 0 || nums[7] === 1)) return true; // :: and ::1
+	if ((nums[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+	if ((nums[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+	return false;
+}
+
+/** Display string for /you location: "in the walls" for private/loopback IPs. */
+export function youLocation(y) {
+	if (isPrivateOrLoopbackIp(y?.ip)) return 'in the walls';
+	return [y?.city, y?.country].filter(Boolean).join(', ') || 'Unknown';
+}
+
 // ---------- the series window ----------
 
 /**

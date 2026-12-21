@@ -348,3 +348,65 @@ test('sharedPeak keeps low-traffic views proportional to high-traffic views and 
 	assert.ok(gh24.yMax < 5e7);
 	assert.ok(gh24.y(2.8e7) < 80);
 });
+
+test('isPrivateOrLoopbackIp and youLocation report "in the walls" for private/loopback IPs', () => {
+	const privateOrLoopback = [
+		'127.0.0.1',
+		'127.1.2.3',
+		'10.0.0.1',
+		'172.16.5.1',
+		'172.31.255.254',
+		'192.168.1.1',
+		'169.254.1.1',
+		'100.64.0.1',
+		'0.0.0.0',
+		'::1',
+		'0:0:0:0:0:0:0:1',
+		'fc00::1',
+		'fd12:3456::1',
+		'fe80::1%eth0',
+		'::ffff:127.0.0.1',
+		'::ffff:172.16.5.1',
+		'[::1]',
+	];
+	for (const ip of privateOrLoopback) {
+		assert.equal(ls.isPrivateOrLoopbackIp(ip), true, ip);
+		assert.equal(
+			ls.youLocation({ ip, city: null, country: null }),
+			'in the walls',
+			ip,
+		);
+	}
+
+	const publicOrInvalid = [
+		'1.1.1.1',
+		'8.8.8.8',
+		'172.15.0.1',
+		'172.32.0.1',
+		'100.63.255.255',
+		'100.128.0.1',
+		'91.199.82.174',
+		'2606:4700:4700::1111',
+		'::ffff:91.199.82.174',
+		'',
+		null,
+		'not-an-ip',
+		'999.0.0.1',
+	];
+	for (const ip of publicOrInvalid) {
+		assert.equal(ls.isPrivateOrLoopbackIp(ip), false, String(ip));
+	}
+
+	assert.equal(
+		ls.youLocation({ ip: '91.199.82.174', city: 'Miami', country: 'US' }),
+		'Miami, US',
+	);
+	assert.equal(
+		ls.youLocation({ ip: '91.199.82.174', city: null, country: null }),
+		'Unknown',
+	);
+	assert.equal(
+		ls.youLocation({ ip: '172.16.5.1', city: null, country: null }),
+		'in the walls',
+	);
+});

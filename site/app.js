@@ -1025,10 +1025,7 @@ function drawYou(y) {
 	if (!y || y.v !== 1) return;
 	lv.you = y;
 	setText('you-ip', y.ip || '–');
-	setText(
-		'you-geo',
-		[y.city, y.country].filter(Boolean).join(', ') || 'Unknown',
-	);
+	setText('you-geo', ls.youLocation(y));
 	const site = lv.data
 		? ls.liveSites(lv.data).find((s) => s.site === y.site)
 		: null;

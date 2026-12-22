@@ -2,7 +2,7 @@
 // against an in-memory fake Wisp server (checks the CONTINUE window is honoured), over a fake
 // WebSocket and a fake WebTransport (length-prefixed packets on one stream, split at random).
 // Run: node --test 'test/*.test.mjs'
-import test from "node:test";
+import test, { describe } from "node:test";
 import assert from "node:assert/strict";
 import {
   PACKET,
@@ -494,6 +494,7 @@ function fakeWtFactory({ window = 4, writeDelay = 0, mode = "ok", modes = null, 
 
 const HASH = { algorithm: "sha-256", value: Buffer.alloc(32, 7).toString("base64") };
 
+describe("WebTransport and engine", { concurrency: true }, () => {
 test("WebTransport: framing across reads, GET keep-alive, hashes as serverCertificateHashes", async () => {
   const { FakeWT, stats } = fakeWtFactory({ window: 4 });
   const conn = new WtConnection("https://fake/", { WebTransport: FakeWT, hashes: [HASH] });
@@ -669,13 +670,6 @@ test("engine: auto uses WebTransport when the listener answers", async () => {
 test("engine: auto falls back to WebSocket when WebTransport fails twice, is missing or not offered", async () => {
   const wtRefused = fakeWtFactory({ mode: "refuse" });
   const t0 = Date.now();
-  const refused = await chooseWith({ transport: "auto", wt: wtRefused });
-  assert.equal(refused.via.transport, "websocket");
-  assert.equal(refused.via.url, "ws://fake/");
-  assert.equal(refused.via.fallback, "refused (2 tries)");
-  assert.equal(wtRefused.stats.sessions.length, 2, "a second, fresh session before giving up");
-  assert.ok(Date.now() - t0 >= 450, "the retry waits a moment after a refusal");
-  // Two different reasons are both reported.
   const { FakeWT: Refuse } = fakeWtFactory({ mode: "refuse" });
   let made = 0;
   class Mixed extends Refuse {
@@ -687,12 +681,21 @@ test("engine: auto falls back to WebSocket when WebTransport fails twice, is mis
       }
     }
   }
-  const mixed = await chooseWith({ transport: "auto", WebTransport: Mixed });
-  assert.equal(mixed.via.fallback, "refused; then no route");
-  const missing = await chooseWith({ transport: "auto", WebTransport: null });
-  assert.deepEqual(missing.via, { transport: "websocket", url: "ws://fake/", fallback: null });
   const wt = fakeWtFactory();
-  const none = await chooseWith({ transport: "auto", wt, webtransport: { not: "a description" } });
+  const [refused, mixed, missing, none] = await Promise.all([
+    chooseWith({ transport: "auto", wt: wtRefused }),
+    chooseWith({ transport: "auto", WebTransport: Mixed }),
+    chooseWith({ transport: "auto", WebTransport: null }),
+    chooseWith({ transport: "auto", wt, webtransport: { not: "a description" } }),
+  ]);
+  assert.equal(refused.via.transport, "websocket");
+  assert.equal(refused.via.url, "ws://fake/");
+  assert.equal(refused.via.fallback, "refused (2 tries)");
+  assert.equal(wtRefused.stats.sessions.length, 2, "a second, fresh session before giving up");
+  assert.ok(Date.now() - t0 >= 450, "the retry waits a moment after a refusal");
+  // Two different reasons are both reported.
+  assert.equal(mixed.via.fallback, "refused; then no route");
+  assert.deepEqual(missing.via, { transport: "websocket", url: "ws://fake/", fallback: null });
   assert.deepEqual(none.via, { transport: "websocket", url: "ws://fake/", fallback: null });
   assert.equal(wt.stats.sessions.length, 0);
 });
@@ -749,6 +752,7 @@ test("engine: transport websocket never opens WebTransport; webtransport never f
   const forcedNone = await chooseWith({ transport: "webtransport", WebTransport: null });
   assert.match(forcedNone.error.message, /no WebTransport/);
   assert.throws(() => createSpeedtest({ mode: "gcore", wispUrl: "ws://x/", transport: "quic" }), /unknown transport/);
+});
 });
 
 test("WispPool over WebTransport: adopt, warm, exclusive leases", async () => {

@@ -1,6 +1,11 @@
 {
-	"steps": ["test"],
-	"defaultBranch": "main",
-	"autoShip": false,
-	"sandbox": true
+  "steps": [
+    "test"
+  ],
+  "defaultBranch": "main",
+  "autoShip": false,
+  "sandbox": true,
+  "commands": {
+    "test": "node --test 'test/*.test.mjs'"
+  }
 }

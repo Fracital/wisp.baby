@@ -1,0 +1,6 @@
+{
+	"steps": ["test"],
+	"defaultBranch": "main",
+	"autoShip": false,
+	"sandbox": true
+}

@@ -146,7 +146,7 @@ in infra, or the page will ask for something no box serves.
 ## CI
 
 This repository has no GitHub Actions workflows and no `runs-on: self-hosted` jobs. CI runs on
-`holywisp ci` at https://ci.eli.gift/ (configured via `.holywisp-ci.json`, when enrolled):
+`holywisp ci` at https://ci.eli.gift/ (configured via `.holywisp-ci.json`):
 
 - Local gate: `hw_verify` (or `node --test 'test/*.test.mjs'` directly).
 - Track CI: `holywisp ci latest <repo>`, `holywisp ci watch <runId>`, `holywisp ci logs <runId>`, or

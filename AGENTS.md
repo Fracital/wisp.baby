@@ -143,6 +143,16 @@ in infra, or the page will ask for something no box serves.
   `browser.test.mjs` with `E2E_SCREENSHOTS=<dir>` saves phone-width shots in both themes.
 - `diff -r` against infra's `wispbaby/` shows only the path comments and formatting.
 
+## CI
+
+This repository has no GitHub Actions workflows and no `runs-on: self-hosted` jobs. CI runs on
+`holywisp ci` at https://ci.eli.gift/ (configured via `.holywisp-ci.json`, when enrolled):
+
+- Local gate: `hw_verify` (or `node --test 'test/*.test.mjs'` directly).
+- Track CI: `holywisp ci latest <repo>`, `holywisp ci watch <runId>`, `holywisp ci logs <runId>`, or
+  `hw_ci({ action: "latest"|"watch"|"logs"|"trigger", repo })`.
+- Deploy when green (with user go-ahead): `hw_ship` (or `hw_deploy`).
+
 ## Hand-off
 
 End every piece of work with:

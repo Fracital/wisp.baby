@@ -16,11 +16,16 @@ It is a small static page with no build step.
 | `site/speedtest.js` | Engine: Wisp v1 client over WebTransport or WebSocket, HTTP/1.1 over a Wisp stream, the fast.com algorithm. ES module, no dependencies. |
 | `site/relay-graph.js` | Live stats maths: formatting, the graph's series window and stacked-area geometry. No DOM; `app.js` draws. |
 | `site/favicon.svg` | Icon. |
+| `site/_headers` | Cloudflare Pages response headers (CSP, HSTS, nosniff, referrer policy). |
+| `.github/workflows/deploy-pages.yml` | Runs `node --test 'test/*.test.mjs'` and deploys `site/` to Cloudflare Pages (`wisp-baby`) via `bunx wrangler` (no `npm` or `npx`). |
 | `dev/serve.py` | Local harness: serves `site/`, `/where`, made-up `/live`, `/live/history` and `/you`, `/speedtest/range/*`, and points the page at a local holyWisp. |
 | `dev/run-holywisp.sh` | Fetches holyWisp from npm (integrity checked) and runs it on `ws://127.0.0.1:6011/` with a dev config; `HOLYWISP_BIN=<local build>` runs that instead, with its WebTransport listener on. |
 | `test/` | `node --test 'test/*.test.mjs'`. The end-to-end tests run only with `HOLYWISP_BIN` set: `e2e.test.mjs` drives the engine in Node (WebSocket), `browser.test.mjs` the page in headless Chrome (WebTransport with no WebSocket at all, WebSocket, the fallback after two sessions; with `E2E_NETFLIX=1` also Netflix mode over WebTransport). |
 
-Each box serves `site/` from `/var/www/wispbaby/`.
+Each box serves `site/` from `/var/www/wispbaby/` (or holyWisp `use wispbaby;` on `frvr`), and
+Cloudflare Pages serves the decoupled static frontend (`wisp-baby.pages.dev`). When loaded from a
+`.pages.dev` host or a static host whose `/where` is absent, `site/app.js` falls back to
+`https://wispbaby.fracit.al` (`?api=<origin>` overrides it).
 
 Locally:
 

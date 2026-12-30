@@ -108,11 +108,37 @@ const fmtMs = (ms) => {
 
 // ---------- page parameters ----------
 
+const DEFAULT_RELAY_ORIGIN = 'https://wispbaby.fracit.al';
 const params = new URLSearchParams(location.search);
-// ?wisp=<url> and ?where=<url> are dev overrides (dev/serve.py, local mocks). ?transport=wt|ws|auto
+// ?wisp=<url>, ?where=<url>, and ?api=<origin> are dev/deploy overrides. ?transport=wt|ws|auto
 // overrides the transport setting for this page load.
-const wispUrl = params.get('wisp') || `wss://${location.host}/`;
-const whereUrl = params.get('where') || '/where';
+const wispParam = params.get('wisp');
+const whereParam = params.get('where');
+let apiOrigin = '';
+if (params.get('api')) {
+	try {
+		apiOrigin = new URL(params.get('api'), location.href).origin;
+	} catch {
+		apiOrigin = '';
+	}
+} else if (!wispParam && !whereParam && location.hostname.endsWith('.pages.dev')) {
+	apiOrigin = DEFAULT_RELAY_ORIGIN;
+}
+
+const apiUrl = (path) => (apiOrigin ? `${apiOrigin}${path}` : path);
+const activeWispUrl = () => {
+	if (wispParam) return wispParam;
+	if (apiOrigin) {
+		const u = new URL(apiOrigin);
+		return `${u.protocol === 'https:' ? 'wss:' : 'ws:'}//${u.host}/`;
+	}
+	return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/`;
+};
+const activeWhereUrl = () => whereParam || apiUrl('/where');
+// The relay describes its WebTransport listener at /webtransport.json on the origin that serves
+// its WebSocket: this page's own origin on the boxes (or the ?wisp= / ?api= relay's).
+const activeWtConfigUrl = () => webtransportConfigUrl(activeWispUrl());
+
 const TRANSPORT_PARAM = {
 	wt: 'webtransport',
 	webtransport: 'webtransport',
@@ -122,9 +148,6 @@ const TRANSPORT_PARAM = {
 };
 const transportParam =
 	TRANSPORT_PARAM[(params.get('transport') || '').toLowerCase()] || null;
-// The relay describes its WebTransport listener at /webtransport.json on the origin that serves
-// its WebSocket: this page's own origin on the boxes (or the ?wisp= relay's, in dev).
-const wtConfigUrl = webtransportConfigUrl(wispUrl);
 
 let settings = loadSettings();
 let mode =
@@ -168,7 +191,7 @@ function drawMode() {
 function drawWhere() {
 	const host = where?.host || location.hostname || 'wisp.baby';
 	$('route-box').textContent = host;
-	$('relay-url').textContent = wispUrl;
+	$('relay-url').textContent = activeWispUrl();
 	drawWisp(where);
 }
 
@@ -282,6 +305,7 @@ function showError(message, phase) {
 
 /** /webtransport.json, or null when the relay has none (absent, not JSON, slow, blocked). */
 async function fetchWtConfig() {
+	const wtConfigUrl = activeWtConfigUrl();
 	if (!wtConfigUrl) return null;
 	const ctl = new AbortController();
 	const timer = setTimeout(() => ctl.abort(), WT_CONFIG_TIMEOUT_MS);
@@ -316,6 +340,31 @@ async function transportOptions() {
 
 // ---------- the test ----------
 
+async function fetchWhereJson(url) {
+	const res = await fetch(url, { cache: 'no-store', credentials: 'omit' });
+	if (!res.ok) throw new Error(`HTTP ${res.status}`);
+	const ct = (res.headers.get('content-type') || '').toLowerCase();
+	if (ct && !ct.includes('json')) throw new Error('not JSON');
+	return res.json();
+}
+
+async function resolveBackendAndWhere() {
+	try {
+		where = await fetchWhereJson(activeWhereUrl());
+		return;
+	} catch (e) {
+		const isLocal =
+			location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+		if (!apiOrigin && !wispParam && !whereParam && !isLocal) {
+			apiOrigin = DEFAULT_RELAY_ORIGIN;
+			drawWhere();
+			where = await fetchWhereJson(activeWhereUrl());
+			return;
+		}
+		throw e;
+	}
+}
+
 async function start() {
 	stop();
 	const my = ++run;
@@ -323,9 +372,7 @@ async function start() {
 
 	if (!where) {
 		try {
-			const res = await fetch(whereUrl, { cache: 'no-store' });
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			where = await res.json();
+			await resolveBackendAndWhere();
 		} catch (e) {
 			if (my !== run) return;
 			showError(e?.message, 'servers');
@@ -342,7 +389,7 @@ async function start() {
 	try {
 		t = createSpeedtest({
 			mode,
-			wispUrl,
+			wispUrl: activeWispUrl(),
 			// speedPort: the box's speed-test port (80 on the boxes; dev/serve.py uses another).
 			where: {
 				site: where.site,
@@ -673,7 +720,7 @@ async function pollLive() {
 	clearTimeout(lv.timers.live);
 	if (hiddenTab()) return;
 	try {
-		const d = await getJson('/live');
+		const d = await getJson(apiUrl('/live'));
 		lv.failures = 0;
 		onLive(d);
 	} catch (e) {
@@ -698,7 +745,7 @@ async function pollYou() {
 	clearTimeout(lv.timers.you);
 	if (hiddenTab()) return;
 	try {
-		drawYou(await getJson('/you'));
+		drawYou(await getJson(apiUrl('/you')));
 	} catch {
 		/* keep the last numbers */
 	}
@@ -716,7 +763,7 @@ async function pollHistory(force = false) {
 	if (hiddenTab()) return;
 	if (force || Date.now() - lv.historyAt > HISTORY_EVERY - 1000) {
 		try {
-			onHistory(await getJson('/live/history'));
+			onHistory(await getJson(apiUrl('/live/history')));
 			lv.historyAt = Date.now();
 		} catch {
 			/* the 10 min view still fills from /live */
@@ -1392,5 +1439,18 @@ $('chart-tabs').addEventListener('keydown', (e) => {
 drawMode();
 drawWhere();
 setMore(settings.showAll);
-startLive();
-start();
+if (apiOrigin || wispParam || whereParam) {
+	startLive();
+	start();
+} else {
+	// Resolve whether this host serves /where itself or is a decoupled static deploy before polling /live.
+	resolveBackendAndWhere()
+		.then(() => {
+			drawWhere();
+		})
+		.catch(() => {})
+		.finally(() => {
+			startLive();
+			start();
+		});
+}

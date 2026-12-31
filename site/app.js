@@ -108,7 +108,7 @@ const fmtMs = (ms) => {
 
 // ---------- page parameters ----------
 
-const DEFAULT_RELAY_ORIGIN = 'https://wispbaby.fracit.al';
+const DEFAULT_RELAY_ORIGIN = 'https://wisp.baby';
 const params = new URLSearchParams(location.search);
 // ?wisp=<url>, ?where=<url>, and ?api=<origin> are dev/deploy overrides. ?transport=wt|ws|auto
 // overrides the transport setting for this page load.

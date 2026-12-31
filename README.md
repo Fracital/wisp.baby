@@ -25,7 +25,7 @@ It is a small static page with no build step.
 Each box serves `site/` from `/var/www/wispbaby/` (or holyWisp `use wispbaby;` on `frvr`), and
 Cloudflare Pages serves the decoupled static frontend (`wisp-baby.pages.dev`). When loaded from a
 `.pages.dev` host or a static host whose `/where` is absent, `site/app.js` falls back to
-`https://wispbaby.fracit.al` (`?api=<origin>` overrides it).
+`https://wisp.baby` (`?api=<origin>` overrides it).
 
 Locally:
 
